@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Trafiklab support (API keys, quotas, data errors)
+    url: https://support.trafiklab.se/
+    about: Problems with keys, quota upgrades or wrong data in the feeds themselves are for Trafiklab.

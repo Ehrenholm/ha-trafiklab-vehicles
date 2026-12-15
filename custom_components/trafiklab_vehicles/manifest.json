@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/Ehrenholm/ha-trafiklab-vehicles/issues",
   "loggers": ["custom_components.trafiklab_vehicles"],
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

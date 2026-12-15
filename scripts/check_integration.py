@@ -5,7 +5,8 @@ This script repeats the checks that matter for this integration so they can
 run locally without Docker or a Home Assistant core checkout:
 
 - manifest.json: required keys, allowed values, key order (domain, name,
-  then alphabetical), domain matches the folder, valid version
+  then alphabetical), domain matches the folder, valid version, and the
+  shape of the optional categories and connectivity lists
 - strings.json and translations/en.json: valid JSON, identical, and every
   string free of HTML, URLs and leading/trailing spaces
 - hacs.json: valid JSON with a name
@@ -43,6 +44,35 @@ INTEGRATION_TYPES = {
     "system",
     "virtual",
 }
+# Manifest categories: "category" or "category.subcategory". Only the format is
+# checked here; hassfest and the HACS action check the values against the
+# published list.
+RE_CATEGORY = re.compile(r"[a-z_]+(\.[a-z_]+)?")
+CONNECTIVITY = {
+    "bluetooth",
+    "cloud",
+    "dali",
+    "dect",
+    "enocean",
+    "esphome",
+    "homekit",
+    "host",
+    "infrared",
+    "insteon",
+    "knx",
+    "lorawan",
+    "matter",
+    "modbus",
+    "mqtt",
+    "network",
+    "onewire",
+    "rf",
+    "serial",
+    "x10",
+    "zigbee",
+    "zwave",
+}
+RE_CONNECTIVITY = re.compile("|".join(sorted(CONNECTIVITY)))
 RE_URL = re.compile(
     r"(((ftp|ftps|scp|http|https|mqtt|mqtts|socket|socks5):\/\/|www\.)"
     r"[a-z0-9]+([\-\.]{1}[a-z0-9]+)*\.[a-z]{2,5}(:[0-9]{1,5})?(\/.*)?)",
@@ -80,6 +110,22 @@ def check_manifest() -> None:
     )
     if not version.valid:
         errors.append("manifest: invalid version")
+    for key, pattern in (("categories", RE_CATEGORY), ("connectivity", RE_CONNECTIVITY)):
+        if key not in manifest:
+            continue
+        values = manifest[key]
+        limit = 3 if key == "categories" else len(CONNECTIVITY)
+        if not isinstance(values, list) or not 1 <= len(values) <= limit:
+            errors.append(f"manifest: {key} must be a list of 1 to {limit} values")
+            continue
+        if len(set(values)) != len(values):
+            errors.append(f"manifest: {key} has duplicates")
+        for value in values:
+            if not isinstance(value, str) or not pattern.fullmatch(value):
+                errors.append(f"manifest: unknown {key} value {value!r}")
+    for category in manifest.get("categories", []):
+        if "." in category and category.split(".")[0] in manifest["categories"]:
+            errors.append(f"manifest: {category} listed next to its own top-level category")
     if manifest.get("config_flow") and not (INTEGRATION / "config_flow.py").exists():
         errors.append("manifest: config_flow true but config_flow.py missing")
     for req in manifest.get("requirements", []):

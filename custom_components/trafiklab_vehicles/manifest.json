@@ -2,8 +2,10 @@
   "domain": "trafiklab_vehicles",
   "name": "Trafiklab Live Vehicles",
   "after_dependencies": ["recorder"],
+  "categories": ["vehicles_transport.public_transport"],
   "codeowners": ["@Ehrenholm"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "dependencies": [],
   "documentation": "https://github.com/Ehrenholm/ha-trafiklab-vehicles",
   "integration_type": "service",
@@ -11,5 +13,5 @@
   "issue_tracker": "https://github.com/Ehrenholm/ha-trafiklab-vehicles/issues",
   "loggers": ["custom_components.trafiklab_vehicles"],
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

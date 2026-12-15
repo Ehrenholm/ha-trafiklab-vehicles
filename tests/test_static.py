@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+import gzip
 import zipfile
 
 import pytest
@@ -115,3 +116,47 @@ def test_cache_missing_or_corrupt(tmp_path) -> None:
     bad = tmp_path / "bad.csv.gz"
     bad.write_bytes(b"not gzip")
     assert load_cache(bad) is None
+
+
+def _zip_with_train_numbers(tmp_path):
+    path = tmp_path / "gtfs.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "routes.txt",
+            "route_id,route_short_name,route_type\nr1,41,106\nr2,676,700\nr3,,101\n",
+        )
+        zf.writestr(
+            "trips.txt",
+            "route_id,service_id,trip_id,trip_headsign,trip_short_name\n"
+            "r1,1,t1,Södertälje centrum,2641\n"
+            "r2,1,t2,Norrtälje,12345\n"
+            "r2,1,t3,Norrtälje,12346\n"
+            "r3,1,t4,Stockholm C,537\n",
+        )
+    return path
+
+
+def test_train_number(tmp_path) -> None:
+    """Trains keep trip_short_name as the train number; buses do not."""
+    lookup = parse_static_zip(_zip_with_train_numbers(tmp_path), TODAY)
+    assert lookup.get("t1") == TripInfo("41", "train", "Södertälje centrum", "2641")
+    # A bus's trip_short_name is dropped, so identical bus trips share one object.
+    assert lookup.get("t2") == TripInfo("676", "bus", "Norrtälje")
+    assert lookup.get("t2") is lookup.get("t3")
+    # A train route without a line falls back to the train number as the line.
+    assert lookup.get("t4") == TripInfo("537", "train", "Stockholm C", "537")
+
+    path = tmp_path / "lookup.csv.gz"
+    save_cache(lookup, path)
+    assert load_cache(path).trips == lookup.trips
+
+
+def test_reads_version_1_cache(tmp_path) -> None:
+    """A cache from version 0.1.0 (no train numbers) still loads."""
+    path = tmp_path / "old.csv.gz"
+    with gzip.open(path, "wt", encoding="utf-8", newline="") as fh:
+        fh.write("#v,1,2025-12-15\nr,r1,41,train,\nt,t1,41,train,Södertälje centrum\n")
+    lookup = load_cache(path)
+    assert lookup is not None
+    assert lookup.get("t1") == TripInfo("41", "train", "Södertälje centrum")
+    assert lookup.built == TODAY

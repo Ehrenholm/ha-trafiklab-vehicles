@@ -1,6 +1,7 @@
 {
   "domain": "trafiklab_vehicles",
   "name": "Trafiklab Live Vehicles",
+  "after_dependencies": ["recorder"],
   "codeowners": ["@Ehrenholm"],
   "config_flow": true,
   "dependencies": [],

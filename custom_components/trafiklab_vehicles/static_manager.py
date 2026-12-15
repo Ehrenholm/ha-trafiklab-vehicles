@@ -19,9 +19,10 @@ from .const import (
     STATIC_CHECK_INTERVAL,
     STATIC_DAYS_AFTER,
     STATIC_DAYS_BEFORE,
-    STATIC_MAX_AGE,
+    STATIC_READY_TIME,
     STATIC_RETRY_AFTER_AUTH_ERROR,
     STATIC_RETRY_AFTER_ERROR,
+    STATIC_TIME_ZONE,
 )
 from .static import StaticLookup, load_cache, parse_static_zip, save_cache
 
@@ -31,7 +32,11 @@ STORE_VERSION = 1
 
 
 class StaticDataManager:
-    """Loads the cached lookup and refreshes it at most once a day.
+    """Loads the cached lookup and refreshes it once a day.
+
+    The download runs at the first hourly check after STATIC_READY_TIME, when
+    Trafiklab has published the day's data, so it always gets fresh data and
+    never runs twice for the same publication.
 
     One manager per operator is shared by all config entries for that
     operator, so two areas never download the same zip twice.
@@ -99,7 +104,7 @@ class StaticDataManager:
         if self.lookup is None:
             return True
         downloaded = self.downloaded_at
-        return downloaded is None or now - downloaded >= STATIC_MAX_AGE
+        return downloaded is None or downloaded < latest_publication(now)
 
     async def async_refresh_if_due(self) -> None:
         """Download and parse the static zip if it is due."""
@@ -171,6 +176,29 @@ class StaticDataManager:
         lookup = parse_static_zip(zip_path, today, STATIC_DAYS_BEFORE, STATIC_DAYS_AFTER)
         save_cache(lookup, self._cache_path)
         return lookup
+
+
+def latest_publication(now: datetime) -> datetime:
+    """Return the most recent STATIC_READY_TIME at or before now.
+
+    Trafiklab publishes on Swedish time, so this uses Stockholm time whatever
+    time zone Home Assistant runs in.
+    """
+    local = now.astimezone(dt_util.get_time_zone(STATIC_TIME_ZONE))
+    ready = local.replace(
+        hour=STATIC_READY_TIME.hour,
+        minute=STATIC_READY_TIME.minute,
+        second=0,
+        microsecond=0,
+    )
+    if local < ready:
+        ready = (local - timedelta(days=1)).replace(
+            hour=STATIC_READY_TIME.hour,
+            minute=STATIC_READY_TIME.minute,
+            second=0,
+            microsecond=0,
+        )
+    return ready
 
 
 def _unlink(path: Path) -> None:

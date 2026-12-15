@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -19,6 +21,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.trafiklab_vehicles.const import CONF_LINES, CONF_MODES, DOMAIN
 from custom_components.trafiklab_vehicles.geo_location import entity_id_for
+from custom_components.trafiklab_vehicles.static_manager import latest_publication
 
 from .const import FEED, IN_AREA, REALTIME_URL, STATIC_URL, STATIC_ZIP
 
@@ -275,7 +278,7 @@ async def test_static_cache_survives_restart(
     config_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A reload uses the cache; a new download happens only after 24 h."""
+    """A reload uses the cache; the next download waits for 07:30 the next day."""
     _mock_ok(aioclient_mock)
     await _setup(hass, config_entry)
     assert _calls(aioclient_mock, STATIC_URL) == 1
@@ -286,16 +289,28 @@ async def test_static_cache_survives_restart(
     # Lines are known on the very first poll after the restart.
     assert hass.states.get(BUS_676).name == "Bus 676 → Norrtälje"
 
-    # Hourly checks do nothing until the data is a day old.
-    for _ in range(23):
+    # Downloaded at 13:00 local time. Hourly checks do nothing until Trafiklab
+    # has published the next day's data: 18 h later it is 07:00, still too early.
+    for _ in range(18):
         freezer.tick(timedelta(hours=1))
         async_fire_time_changed(hass)
         await hass.async_block_till_done(wait_background_tasks=True)
     assert _calls(aioclient_mock, STATIC_URL) == 1
-    freezer.tick(timedelta(hours=1, minutes=1))
+    # 08:00: the first check after 07:30 downloads.
+    freezer.tick(timedelta(hours=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert _calls(aioclient_mock, STATIC_URL) == 2
+    # And not again until 07:30 the day after.
+    for _ in range(23):
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert _calls(aioclient_mock, STATIC_URL) == 2
+    freezer.tick(timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _calls(aioclient_mock, STATIC_URL) == 3
 
 
 async def test_static_errors_back_off(
@@ -416,3 +431,106 @@ async def test_two_areas_share_static_and_vehicles(
     assert _calls(aioclient_mock, STATIC_URL) == 1
     assert _geo_ids(hass) == _expected_ids()
     assert hass.states.get("sensor.sl_near_work_vehicles_in_area").state == "7"
+
+
+async def test_two_areas_share_realtime_calls(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Two areas of the same operator and key use one realtime call per poll."""
+    _mock_ok(aioclient_mock)
+    await _setup(hass, config_entry)
+    second = MockConfigEntry(
+        domain=DOMAIN,
+        title="SL near Work",
+        data=dict(config_entry.data),
+        options={**config_entry.options, "center": "zone.work"},
+        unique_id="sl_zone.work",
+    )
+    hass.states.async_set("zone.work", "0", {"latitude": 59.331, "longitude": 18.059})
+    await _setup(hass, second)
+    assert _calls(aioclient_mock, REALTIME_URL) == 1
+    assert hass.states.get("sensor.sl_near_work_vehicles_in_area").state == "7"
+
+    for polls in range(2, 5):
+        await _tick(hass, freezer, 30)
+        assert _calls(aioclient_mock, REALTIME_URL) == polls
+
+    # A different key is a different quota: it gets its own calls.
+    third = MockConfigEntry(
+        domain=DOMAIN,
+        title="SL other key",
+        data={**config_entry.data, "realtime_key": "other-key"},
+        options={**config_entry.options, "center": "zone.work"},
+        unique_id="sl_zone.work_other",
+    )
+    await _setup(hass, third)
+    assert _calls(aioclient_mock, REALTIME_URL) == 5
+
+    # Unloading every area forgets the shared feeds.
+    for entry in (config_entry, second, third):
+        assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass.data[DOMAIN]["feeds"] == {}
+
+
+async def test_recorder_repair_issue(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """A Repairs notice suggests the exclude while the recorder saves vehicles."""
+    _mock_ok(aioclient_mock)
+    hass.config.components.add("recorder")
+    issues = ir.async_get(hass)
+    with patch(
+        "homeassistant.components.recorder.is_entity_recorded", return_value=True
+    ) as recorded:
+        await _setup(hass, config_entry)
+    recorded.assert_called_with(hass, "geo_location.trafiklab_vehicles_sl_0")
+    issue = issues.async_get_issue(DOMAIN, "recorder_not_excluded")
+    assert issue is not None
+    assert issue.translation_placeholders == {"glob": "geo_location.trafiklab_vehicles_*"}
+
+    # Once the user has excluded the entities, the notice goes away.
+    with patch("homeassistant.components.recorder.is_entity_recorded", return_value=False):
+        assert await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert issues.async_get_issue(DOMAIN, "recorder_not_excluded") is None
+
+
+async def test_no_repair_issue_without_recorder(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Without the recorder there is nothing to suggest."""
+    _mock_ok(aioclient_mock)
+    await _setup(hass, config_entry)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "recorder_not_excluded") is None
+
+
+@pytest.mark.parametrize(
+    ("local_now", "expected"),
+    [
+        ("2025-12-15 13:00", "2025-12-15 07:30"),
+        ("2025-12-15 07:30", "2025-12-15 07:30"),
+        ("2025-12-15 07:29", "2025-12-14 07:30"),
+        ("2025-12-15 00:10", "2025-12-14 07:30"),
+        # The night summer time ends: still 07:30 local, not 06:30.
+        ("2025-10-26 09:00", "2025-10-26 07:30"),
+    ],
+)
+async def test_latest_publication(hass: HomeAssistant, local_now: str, expected: str) -> None:
+    """The daily download waits for 07:30 Swedish time."""
+    tz = dt_util.get_time_zone("Europe/Stockholm")
+    now = datetime.fromisoformat(local_now).replace(tzinfo=tz)
+    ready = latest_publication(dt_util.as_utc(now))
+    assert ready == datetime.fromisoformat(expected).replace(tzinfo=tz)
+    assert ready.strftime("%H:%M") == "07:30"
+
+
+async def test_latest_publication_other_time_zone(hass: HomeAssistant) -> None:
+    """A Home Assistant in another time zone still waits for 07:30 in Sweden."""
+    await hass.config.async_update(time_zone="America/New_York")
+    # 02:00 in New York is 08:00 in Stockholm: today's data is out.
+    now = datetime(2025, 12, 15, 2, 0, tzinfo=dt_util.get_time_zone("America/New_York"))
+    ready = latest_publication(now)
+    assert ready == datetime(2025, 12, 15, 7, 30, tzinfo=dt_util.get_time_zone("Europe/Stockholm"))

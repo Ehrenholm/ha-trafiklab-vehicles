@@ -5,9 +5,11 @@ from __future__ import annotations
 from google.transit import gtfs_realtime_pb2
 import pytest
 
+from custom_components.trafiklab_vehicles.const import ALL_MODES
 from custom_components.trafiklab_vehicles.gtfsrt import DecodeError, decode_vehicle_positions
+from custom_components.trafiklab_vehicles.realtime import parse_feed
 
-from .const import FEED, FEED_TIMESTAMP
+from .const import FEED, FEED_TIMESTAMP, HOME, NOW
 
 
 def test_matches_official_bindings() -> None:
@@ -49,6 +51,45 @@ def test_missing_optional_fields() -> None:
     assert raw.bearing is None
     assert raw.speed is None
     assert raw.timestamp == 0
+    assert raw.occupancy is None
+
+
+def test_occupancy() -> None:
+    """occupancy_status is read; the area filter turns it into a name."""
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.header.gtfs_realtime_version = "2.0"
+    for i, status in enumerate(
+        (
+            gtfs_realtime_pb2.VehiclePosition.FEW_SEATS_AVAILABLE,
+            gtfs_realtime_pb2.VehiclePosition.EMPTY,
+            gtfs_realtime_pb2.VehiclePosition.NO_DATA_AVAILABLE,
+        )
+    ):
+        ent = feed.entity.add()
+        ent.id = str(i)
+        ent.vehicle.vehicle.id = f"v{i}"
+        ent.vehicle.position.latitude = HOME[0]
+        ent.vehicle.position.longitude = HOME[1]
+        ent.vehicle.timestamp = FEED_TIMESTAMP
+        ent.vehicle.occupancy_status = status
+    data = feed.SerializeToString()
+
+    _, vehicles = decode_vehicle_positions(data)
+    assert [v.occupancy for v in vehicles] == [2, 0, 7]
+
+    found = parse_feed(
+        data,
+        center=HOME,
+        radius_km=1.0,
+        lookup=None,
+        modes=ALL_MODES,
+        lines=[],
+        now=NOW,
+        max_age_s=120,
+        max_vehicles=10,
+    )
+    by_id = {v.vehicle_id: v.occupancy for v in found}
+    assert by_id == {"v0": "few_seats_available", "v1": "empty", "v2": None}
 
 
 def test_empty_feed() -> None:

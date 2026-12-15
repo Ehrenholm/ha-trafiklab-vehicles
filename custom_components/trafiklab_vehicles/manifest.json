@@ -1,0 +1,14 @@
+{
+  "domain": "trafiklab_vehicles",
+  "name": "Trafiklab Live Vehicles",
+  "codeowners": ["@Ehrenholm"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Ehrenholm/ha-trafiklab-vehicles",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Ehrenholm/ha-trafiklab-vehicles/issues",
+  "loggers": ["custom_components.trafiklab_vehicles"],
+  "requirements": [],
+  "version": "0.1.0"
+}

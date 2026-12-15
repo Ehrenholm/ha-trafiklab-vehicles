@@ -1,0 +1,89 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Trafiklab keys",
+        "description": "Create a project on trafiklab.se and add the APIs **GTFS Regional Realtime** and **GTFS Regional Static**. Each one gets its own key. The realtime key is checked now; the static data downloads in the background, at most once a day.",
+        "data": {
+          "realtime_key": "GTFS Regional Realtime API key",
+          "static_key": "GTFS Regional Static API key",
+          "operator": "Operator"
+        },
+        "data_description": {
+          "operator": "The GTFS Regional operator abbreviation, e.g. sl for Stockholm."
+        }
+      },
+      "area": {
+        "title": "Area",
+        "description": "Vehicles inside this circle become geo_location entities.",
+        "data": {
+          "center": "Centre",
+          "radius": "Radius",
+          "modes": "Modes",
+          "lines": "Only these lines (optional)",
+          "scan_interval": "Update interval"
+        },
+        "data_description": {
+          "center": "Home or any zone.",
+          "lines": "Line numbers as shown on the vehicle, e.g. 676 or 14. Leave empty for all lines.",
+          "scan_interval": "A Bronze key allows 30 000 calls a month, about one every 90 s. Ask Trafiklab for the free Silver upgrade (2 000 000 a month) before going below that."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Trafiklab keys",
+        "description": "Trafiklab rejected a key. Enter new keys.",
+        "data": {
+          "realtime_key": "GTFS Regional Realtime API key",
+          "static_key": "GTFS Regional Static API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Trafiklab rejected the realtime key.",
+      "unknown_operator": "This operator has no vehicle positions feed.",
+      "rate_limited": "The realtime key's quota is used up. Try again later.",
+      "cannot_connect": "Cannot reach Trafiklab.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This operator and centre are already set up.",
+      "reauth_successful": "The keys were updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Area",
+        "data": {
+          "center": "Centre",
+          "radius": "Radius",
+          "modes": "Modes",
+          "lines": "Only these lines (optional)",
+          "scan_interval": "Update interval"
+        },
+        "data_description": {
+          "lines": "Line numbers as shown on the vehicle, e.g. 676 or 14. Leave empty for all lines.",
+          "scan_interval": "A Bronze key allows 30 000 calls a month, about one every 90 s. Ask Trafiklab for the free Silver upgrade (2 000 000 a month) before going below that."
+        }
+      }
+    }
+  },
+  "selector": {
+    "modes": {
+      "options": {
+        "bus": "Bus",
+        "metro": "Metro",
+        "train": "Train (pendeltåg, local railways)",
+        "tram": "Tram / light rail",
+        "ferry": "Ferry / boat"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "vehicles": {
+        "name": "Vehicles in area"
+      }
+    }
+  }
+}

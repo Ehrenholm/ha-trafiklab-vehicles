@@ -1,0 +1,4 @@
+pytest-homeassistant-custom-component==0.13.316
+# Only used by the tests and scripts/make_fixtures.py, to check the built-in
+# decoder against the official bindings. The integration has no requirements.
+gtfs-realtime-bindings==2.0.0

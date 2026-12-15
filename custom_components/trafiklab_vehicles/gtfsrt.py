@@ -11,7 +11,8 @@ Fields read (gtfs-realtime.proto):
   FeedMessage: header=1, entity=2
   FeedHeader: timestamp=3
   FeedEntity: id=1, vehicle=4
-  VehiclePosition: trip=1, position=2, timestamp=5, vehicle=8
+  VehiclePosition: trip=1, position=2, timestamp=5, vehicle=8,
+                   occupancy_status=9 (enum)
   TripDescriptor: trip_id=1, route_id=5
   Position: latitude=1 (float), longitude=2 (float), bearing=3 (float),
             speed=5 (float)
@@ -45,6 +46,7 @@ class RawVehicle:
     bearing: float | None = None
     speed: float | None = None  # m/s
     timestamp: int = 0
+    occupancy: int | None = None  # OccupancyStatus enum value
 
 
 def _varint(buf: memoryview, pos: int) -> tuple[int, int]:
@@ -123,6 +125,8 @@ def _vehicle_position(buf: memoryview, out: RawVehicle) -> None:
                     out.speed = _float(v)
         elif field == 5 and wire == 0:
             out.timestamp = value  # type: ignore[assignment]
+        elif field == 9 and wire == 0:
+            out.occupancy = value  # type: ignore[assignment]
         elif field == 8 and wire == 2:  # vehicle descriptor
             for f, w, v in _fields(value):  # type: ignore[arg-type]
                 if f == 1 and w == 2:

@@ -49,7 +49,8 @@ card needs, for example the
 
 2. **Static:** the realtime feed mostly carries only a `trip_id`. To turn that into
    "Bus 676 → Norrtälje", the integration downloads the operator's GTFS static zip
-   **at most once a day**:
+   **once a day, shortly after 07:30 Swedish time**. Trafiklab publishes the day's data between
+   03:00 and 07:00, so the download always gets the new data:
 
    ```
    https://opendata.samtrafiken.se/gtfs/{operator}/{operator}.zip?key=…
@@ -64,6 +65,8 @@ card needs, for example the
    Until the first download has finished, vehicles still show, with mode `unknown`.
 
 Several areas for the same operator share one static lookup and one daily download.
+They also share the realtime feed: when one area has just downloaded it, the others use
+that response instead of making their own call.
 
 The integration has no Python requirements. It decodes the GTFS-RT protobuf with a
 small built-in decoder, because the official `gtfs-realtime-bindings` package is tied
@@ -99,8 +102,13 @@ What that means here:
   For a smoother map, ask Trafiklab for the **free upgrade to Silver**. You do that from
   the project page on trafiklab.se, with a short description of your use. Then lower the
   interval to 10–30 s (30 s ≈ 86 400 calls a month).
-- Each configured area polls separately: two areas use twice the calls.
-- **Static:** one download a day is ~30 a month, inside Bronze's 50. A failed download
+- Areas with the same operator and realtime key share calls. When an area polls and
+  another area downloaded the feed less than ¾ of a scan interval ago, it uses that
+  response. Two areas with the same interval cost about the same as one; areas with
+  different intervals cost no more than the most frequent one, roughly. A different
+  realtime key always makes its own calls.
+- **Static:** one download a day is ~30 a month, inside Bronze's 50. The first start
+  can add one extra download that day. A failed download
   waits 6 h before the next try, and a rejected key waits 24 h, so a broken key cannot
   use up the quota.
 
@@ -179,10 +187,12 @@ If Trafiklab rejects a key later, Home Assistant asks you to re-enter the keys
 | `route_id` | `null` | Only when the feed sends it |
 | `timestamp` | `2025-12-15T11:59:50+00:00` | Time of the position report (UTC) |
 | `operator` | `sl` | |
+| `train_number` | `2641` | Trains only, from `trip_short_name`; left out when unknown |
+| `occupancy` | `few_seats_available` | How full the vehicle is. Only operators that publish it (Östgötatrafiken, Skånetrafiken); left out otherwise. `empty`, `many_seats_available`, `few_seats_available`, `standing_room_only`, `crushed_standing_room_only`, `full`, `not_accepting_passengers` or `not_boardable` |
 | `attribution` | `Data from Trafiklab / Samtrafiken …` | |
 
-`latitude`, `longitude`, `distance_km`, `bearing`, `speed_kmh` and `timestamp` are
-marked as *unrecorded attributes*: even without the recorder exclude below, the database
+`latitude`, `longitude`, `distance_km`, `bearing`, `speed_kmh`, `timestamp` and
+`occupancy` are marked as *unrecorded attributes*: even without the recorder exclude below, the database
 does not store a new attribute row on every poll.
 
 ### One sensor per area
@@ -213,6 +223,11 @@ Restart Home Assistant after adding it. The count sensor
 (`sensor.*_vehicles_in_area`) is still recorded and gives a cheap history of how busy
 your area is. If you already use `recorder: exclude:`, add the glob to your existing
 list.
+
+Home Assistant does not let an integration keep its own entities out of the recorder;
+only this config can. So while the vehicles are still recorded, the integration shows a
+notice under **Settings → System → Repairs** with the snippet above. It disappears after
+the restart once the exclude is in place. To keep the vehicle history, ignore the notice.
 
 ## Errors and back-off
 

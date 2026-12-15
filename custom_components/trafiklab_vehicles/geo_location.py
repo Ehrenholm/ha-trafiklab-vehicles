@@ -46,6 +46,8 @@ ATTR_ROUTE_ID = "route_id"
 ATTR_TIMESTAMP = "timestamp"
 ATTR_DISTANCE_KM = "distance_km"
 ATTR_OPERATOR = "operator"
+ATTR_OCCUPANCY = "occupancy"
+ATTR_TRAIN_NUMBER = "train_number"
 
 
 def entity_id_for(operator: str, vehicle_id: str) -> str:
@@ -126,6 +128,7 @@ class TrafiklabVehicleEvent(CoordinatorEntity[TrafiklabVehiclesCoordinator], Geo
             ATTR_BEARING,
             ATTR_SPEED_KMH,
             ATTR_TIMESTAMP,
+            ATTR_OCCUPANCY,
         }
     )
 
@@ -162,6 +165,12 @@ class TrafiklabVehicleEvent(CoordinatorEntity[TrafiklabVehiclesCoordinator], Geo
             ATTR_TIMESTAMP: v.timestamp.isoformat(),
             ATTR_OPERATOR: self._operator,
         }
+        # Only some operators publish these; leave them out rather than
+        # showing an empty attribute on every vehicle.
+        if v.occupancy is not None:
+            self._extra[ATTR_OCCUPANCY] = v.occupancy
+        if v.train_number:
+            self._extra[ATTR_TRAIN_NUMBER] = v.train_number
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

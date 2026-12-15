@@ -13,6 +13,19 @@ from .static import StaticLookup
 
 EARTH_RADIUS_KM = 6371.0088
 
+# GTFS-RT OccupancyStatus. Only some operators (Östgötatrafiken, Skånetrafiken)
+# publish it; NO_DATA_AVAILABLE (7) is shown as no value.
+OCCUPANCY: dict[int, str] = {
+    0: "empty",
+    1: "many_seats_available",
+    2: "few_seats_available",
+    3: "standing_room_only",
+    4: "crushed_standing_room_only",
+    5: "full",
+    6: "not_accepting_passengers",
+    8: "not_boardable",
+}
+
 
 @dataclass(slots=True)
 class Vehicle:
@@ -31,6 +44,8 @@ class Vehicle:
     bearing: float | None
     speed_kmh: float | None
     label: str | None
+    occupancy: str | None = None
+    train_number: str | None = None
 
     @property
     def name(self) -> str:
@@ -129,6 +144,8 @@ def parse_feed(
             bearing=round(raw.bearing, 1) if raw.bearing is not None else None,
             speed_kmh=round(raw.speed * 3.6, 1) if raw.speed is not None else None,
             label=raw.label or None,
+            occupancy=OCCUPANCY.get(raw.occupancy) if raw.occupancy is not None else None,
+            train_number=(info.train_number or None) if info else None,
         )
         # A vehicle may appear twice (old and new trip): keep the newest report.
         old = found.get(vid)

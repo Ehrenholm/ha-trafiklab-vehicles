@@ -85,5 +85,11 @@
         "name": "Vehicles in area"
       }
     }
+  },
+  "issues": {
+    "recorder_not_excluded": {
+      "title": "Vehicle positions are filling the database",
+      "description": "The recorder saves every Trafiklab vehicle on every update. That history has little value and makes the database grow fast. To stop it, add the vehicles to the recorder's exclude list in configuration.yaml and restart Home Assistant:\n\n```yaml\nrecorder:\n  exclude:\n    entity_globs:\n      - {glob}\n```\n\nIf you already have a `recorder:` section, add the glob to it. The vehicle count sensor is still recorded. To keep the vehicle history instead, ignore this message."
+    }
   }
 }

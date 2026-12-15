@@ -32,7 +32,9 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-CACHE_VERSION = "1"
+# Version 2 added the train number; version 1 caches are still read.
+CACHE_VERSION = "2"
+READABLE_CACHE_VERSIONS = ("1", "2")
 
 
 def mode_from_route_type(route_type: str | int | None) -> str:
@@ -70,6 +72,7 @@ class TripInfo:
     line: str
     mode: str
     destination: str
+    train_number: str = ""
 
 
 class StaticLookup:
@@ -189,11 +192,21 @@ def parse_static_zip(
                 route = routes.get(row.get("route_id", ""))
                 if route is None:
                     continue
-                # Trains are often known by trip_short_name (the train number)
-                # while route_short_name is the line; prefer the line.
-                line = route.line or (row.get("trip_short_name") or "").strip()
+                # Trafiklab: trains are known by trip_short_name (the train
+                # number), with route_short_name as the line. Keep the line as
+                # the line and the train number apart. Only trains keep it:
+                # buses have one too, and storing it for every bus trip would
+                # stop identical trips from sharing one TripInfo.
+                short_name = (row.get("trip_short_name") or "").strip()
+                line = route.line or short_name
+                train_number = short_name if route.mode == MODE_TRAIN else ""
                 trips[row["trip_id"]] = intern(
-                    TripInfo(line, route.mode, (row.get("trip_headsign") or "").strip())
+                    TripInfo(
+                        line,
+                        route.mode,
+                        (row.get("trip_headsign") or "").strip(),
+                        train_number,
+                    )
                 )
 
     _LOGGER.debug(
@@ -213,9 +226,11 @@ def save_cache(lookup: StaticLookup, path: Path) -> None:
         writer = csv.writer(fh)
         writer.writerow(["#v", CACHE_VERSION, lookup.built.isoformat() if lookup.built else ""])
         for route_id, info in lookup.routes.items():
-            writer.writerow(["r", route_id, info.line, info.mode, info.destination])
+            writer.writerow(["r", route_id, info.line, info.mode, info.destination, ""])
         for trip_id, info in lookup.trips.items():
-            writer.writerow(["t", trip_id, info.line, info.mode, info.destination])
+            writer.writerow(
+                ["t", trip_id, info.line, info.mode, info.destination, info.train_number]
+            )
     os.replace(tmp, path)
 
 
@@ -231,12 +246,13 @@ def load_cache(path: Path) -> StaticLookup | None:
         with gzip.open(path, "rt", encoding="utf-8", newline="") as fh:
             reader = csv.reader(fh)
             header = next(reader, None)
-            if not header or header[0] != "#v" or header[1] != CACHE_VERSION:
+            if not header or header[0] != "#v" or header[1] not in READABLE_CACHE_VERSIONS:
                 return None
             if len(header) > 2 and header[2]:
                 built = date.fromisoformat(header[2])
-            for kind, key, line, mode, dest in reader:
-                info = TripInfo(line, mode, dest)
+            for row in reader:
+                kind, key, line, mode, dest = row[:5]
+                info = TripInfo(line, mode, dest, row[5] if len(row) > 5 else "")
                 info = interned.setdefault(info, info)
                 (trips if kind == "t" else routes)[key] = info
     except (OSError, ValueError, EOFError, csv.Error) as err:

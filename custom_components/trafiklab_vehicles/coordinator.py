@@ -11,16 +11,10 @@ from typing import TYPE_CHECKING
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import (
-    TrafiklabAuthError,
-    TrafiklabClient,
-    TrafiklabError,
-    TrafiklabRateLimitError,
-)
+from .api import TrafiklabAuthError, TrafiklabError, TrafiklabRateLimitError
 from .const import (
     ALL_MODES,
     AUTH_BACKOFF,
@@ -45,6 +39,7 @@ from .realtime import Vehicle, parse_feed
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
+    from .feed import SharedFeed
     from .static_manager import StaticDataManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,6 +87,7 @@ class TrafiklabVehiclesCoordinator(DataUpdateCoordinator[dict[str, Vehicle]]):
         hass: HomeAssistant,
         entry: ConfigEntry,
         static: StaticDataManager,
+        feed: SharedFeed,
     ) -> None:
         """Initialise the coordinator."""
         self.area = AreaConfig.from_entry(entry)
@@ -104,7 +100,7 @@ class TrafiklabVehiclesCoordinator(DataUpdateCoordinator[dict[str, Vehicle]]):
             update_interval=self._base_interval,
         )
         self.static = static
-        self.client = TrafiklabClient(async_get_clientsession(hass), self.area.operator)
+        self.feed = feed
         self.failures = 0
         self.last_error: str | None = None
         self.last_feed_success: datetime | None = None
@@ -137,7 +133,7 @@ class TrafiklabVehiclesCoordinator(DataUpdateCoordinator[dict[str, Vehicle]]):
         now = dt_util.utcnow()
         first = self.data is None
         try:
-            raw = await self.client.fetch_vehicle_positions(self.area.realtime_key)
+            raw = await self.feed.async_fetch(self._base_interval)
         except TrafiklabAuthError as err:
             self._failed(err, AUTH_BACKOFF)
             if first:

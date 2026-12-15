@@ -131,6 +131,9 @@ Requires Home Assistant 2025.3 or newer.
 
 Settings → Devices & services → **Add integration** → *Trafiklab Live Vehicles*.
 
+The setup screens are in English and Swedish; Home Assistant picks the one matching your
+language setting.
+
 **Step 1: keys**
 
 | Field | Notes |
@@ -242,6 +245,11 @@ the restart once the exclude is in place. To keep the vehicle history, ignore th
 The first error is logged as a warning, then quietly until the feed recovers. When it
 recovers, the normal interval returns.
 
+To report a problem, attach the diagnostics: **Settings → Devices & services →
+Trafiklab Live Vehicles → ⋮ on the area → Download diagnostics**. The file shows the
+state of both feeds and the static data. API keys and vehicle positions are removed from
+it, so it does not reveal where you live.
+
 ## Using it on a map or radar
 
 The entities work with Home Assistant's map card:
@@ -254,6 +262,9 @@ geo_location_sources:
 
 The [Flightradar Radar Card](https://github.com/Ehrenholm/flightradar-radar-card) picks
 `geo_location` entities by their `source` too (support for transit vehicles is planned).
+
+Building your own card? [docs/card-developers.md](docs/card-developers.md) lists the
+entity ids, attributes and update behaviour that stay stable between versions.
 
 ## Development
 

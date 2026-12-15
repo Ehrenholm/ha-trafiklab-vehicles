@@ -1,0 +1,95 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Trafiklab-nycklar",
+        "description": "Skapa ett projekt på trafiklab.se och lägg till API:erna **GTFS Regional Realtime** och **GTFS Regional Static**. Var och en får en egen nyckel. Realtidsnyckeln kontrolleras nu; statisk data laddas ner i bakgrunden, högst en gång per dygn.",
+        "data": {
+          "realtime_key": "API-nyckel för GTFS Regional Realtime",
+          "static_key": "API-nyckel för GTFS Regional Static",
+          "operator": "Operatör"
+        },
+        "data_description": {
+          "operator": "Operatörens förkortning i GTFS Regional, t.ex. sl för Stockholm."
+        }
+      },
+      "area": {
+        "title": "Område",
+        "description": "Fordon inom den här cirkeln blir geo_location-entiteter.",
+        "data": {
+          "center": "Mittpunkt",
+          "radius": "Radie",
+          "modes": "Trafikslag",
+          "lines": "Bara dessa linjer (valfritt)",
+          "scan_interval": "Uppdateringsintervall"
+        },
+        "data_description": {
+          "center": "Hem eller valfri zon.",
+          "lines": "Linjenummer som på fordonet, t.ex. 676 eller 14. Lämna tomt för alla linjer.",
+          "scan_interval": "En Bronze-nyckel tillåter 30 000 anrop i månaden, ungefär ett var 90:e sekund. Be Trafiklab om den kostnadsfria uppgraderingen till Silver (2 000 000 i månaden) innan du går under det."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Trafiklab-nycklar",
+        "description": "Trafiklab avvisade en nyckel. Ange nya nycklar.",
+        "data": {
+          "realtime_key": "API-nyckel för GTFS Regional Realtime",
+          "static_key": "API-nyckel för GTFS Regional Static"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Trafiklab avvisade realtidsnyckeln.",
+      "unknown_operator": "Den här operatören har inget flöde med fordonspositioner.",
+      "rate_limited": "Realtidsnyckelns kvot är slut. Försök igen senare.",
+      "cannot_connect": "Kan inte nå Trafiklab.",
+      "unknown": "Oväntat fel."
+    },
+    "abort": {
+      "already_configured": "Den här operatören och mittpunkten är redan konfigurerade.",
+      "reauth_successful": "Nycklarna uppdaterades."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Område",
+        "data": {
+          "center": "Mittpunkt",
+          "radius": "Radie",
+          "modes": "Trafikslag",
+          "lines": "Bara dessa linjer (valfritt)",
+          "scan_interval": "Uppdateringsintervall"
+        },
+        "data_description": {
+          "lines": "Linjenummer som på fordonet, t.ex. 676 eller 14. Lämna tomt för alla linjer.",
+          "scan_interval": "En Bronze-nyckel tillåter 30 000 anrop i månaden, ungefär ett var 90:e sekund. Be Trafiklab om den kostnadsfria uppgraderingen till Silver (2 000 000 i månaden) innan du går under det."
+        }
+      }
+    }
+  },
+  "selector": {
+    "modes": {
+      "options": {
+        "bus": "Buss",
+        "metro": "Tunnelbana",
+        "train": "Tåg (pendeltåg, lokalbanor)",
+        "tram": "Spårvagn / lätt spårtrafik",
+        "ferry": "Färja / båt"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "vehicles": {
+        "name": "Fordon i området"
+      }
+    }
+  },
+  "issues": {
+    "recorder_not_excluded": {
+      "title": "Fordonspositioner fyller databasen",
+      "description": "Recorder sparar varje Trafiklab-fordon vid varje uppdatering. Den historiken har litet värde och får databasen att växa snabbt. Stoppa det genom att lägga till fordonen i recorderns exclude-lista i configuration.yaml och starta om Home Assistant:\n\n```yaml\nrecorder:\n  exclude:\n    entity_globs:\n      - {glob}\n```\n\nOm du redan har en `recorder:`-sektion lägger du till mönstret där. Sensorn med antal fordon sparas fortfarande. Vill du behålla fordonshistoriken ignorerar du det här meddelandet."
+    }
+  }
+}

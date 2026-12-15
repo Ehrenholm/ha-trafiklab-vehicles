@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as described in the README.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not paste your Trafiklab API keys anywhere in this issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: operator
+    attributes:
+      label: Operator
+      description: The GTFS Regional operator abbreviation, for example sl, ul or skane.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Settings → Devices & services → Trafiklab Live Vehicles → ⋮ on the area → Download diagnostics.
+        Drag the file here. API keys and positions are removed from it.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Lines from the Home Assistant log that mention trafiklab_vehicles.
+      render: text

@@ -128,10 +128,19 @@ What that means here:
 
 <!-- ha-marketplace:exclude-end -->
 
-### Manual
+### Manual (fallback)
 
-Copy `custom_components/trafiklab_vehicles` into your Home Assistant
-`config/custom_components/` folder and restart.
+Use this if you do not use HACS.
+
+1. Download the latest release from
+   [Releases](https://github.com/Ehrenholm/ha-trafiklab-vehicles/releases/latest)
+   (**Source code (zip)**) and unpack it.
+2. Copy the `custom_components/trafiklab_vehicles` folder into your Home Assistant
+   `config/custom_components/` folder.
+3. Restart Home Assistant, then add **Trafiklab Live Vehicles** under
+   Settings → Devices & services.
+
+To update, replace the folder with the one from the new release and restart.
 
 Requires Home Assistant 2025.3 or newer.
 

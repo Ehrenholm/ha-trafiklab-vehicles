@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import time, timedelta
 from typing import Final
+from zoneinfo import ZoneInfo
 
 DOMAIN: Final = "trafiklab_vehicles"
 NAME: Final = "Trafiklab Live Vehicles"
@@ -89,7 +90,9 @@ MAX_VEHICLES: Final = 150
 # the day's data between 03:00 and 07:00 Swedish time, so the daily download
 # waits until this Swedish time and then gets the new data.
 STATIC_READY_TIME: Final = time(7, 30)
-STATIC_TIME_ZONE: Final = "Europe/Stockholm"
+# Loaded here, once: creating a ZoneInfo can read the time zone database from
+# disk, and Home Assistant imports integrations outside the event loop.
+STATIC_TIME_ZONE: Final = ZoneInfo("Europe/Stockholm")
 STATIC_RETRY_AFTER_ERROR: Final = timedelta(hours=6)
 STATIC_RETRY_AFTER_AUTH_ERROR: Final = timedelta(hours=24)
 STATIC_CHECK_INTERVAL: Final = timedelta(hours=1)

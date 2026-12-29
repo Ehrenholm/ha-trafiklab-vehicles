@@ -184,7 +184,7 @@ def latest_publication(now: datetime) -> datetime:
     Trafiklab publishes on Swedish time, so this uses Stockholm time whatever
     time zone Home Assistant runs in.
     """
-    local = now.astimezone(dt_util.get_time_zone(STATIC_TIME_ZONE))
+    local = now.astimezone(STATIC_TIME_ZONE)
     ready = local.replace(
         hour=STATIC_READY_TIME.hour,
         minute=STATIC_READY_TIME.minute,

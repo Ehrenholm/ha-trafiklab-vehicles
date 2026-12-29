@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
@@ -19,7 +20,12 @@ from pytest_homeassistant_custom_component.common import (
 )
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.trafiklab_vehicles.const import CONF_LINES, CONF_MODES, DOMAIN
+from custom_components.trafiklab_vehicles.const import (
+    CONF_LINES,
+    CONF_MODES,
+    DOMAIN,
+    STATIC_TIME_ZONE,
+)
 from custom_components.trafiklab_vehicles.geo_location import entity_id_for
 from custom_components.trafiklab_vehicles.static_manager import latest_publication
 
@@ -534,3 +540,11 @@ async def test_latest_publication_other_time_zone(hass: HomeAssistant) -> None:
     now = datetime(2025, 12, 15, 2, 0, tzinfo=dt_util.get_time_zone("America/New_York"))
     ready = latest_publication(now)
     assert ready == datetime(2025, 12, 15, 7, 30, tzinfo=dt_util.get_time_zone("Europe/Stockholm"))
+
+
+async def test_latest_publication_does_not_load_the_time_zone(hass: HomeAssistant) -> None:
+    """It runs in the event loop, so it must reuse the zone loaded at import."""
+    # With an empty cache, looking the zone up again would read it from disk
+    # and return a new object.
+    ZoneInfo.clear_cache(only_keys=["Europe/Stockholm"])
+    assert latest_publication(dt_util.utcnow()).tzinfo is STATIC_TIME_ZONE
